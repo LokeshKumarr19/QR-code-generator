@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Code Generator</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        body { background: #0b0f19; color: #f1f5f9; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+        .card { background: #111827; border: 1px solid #1f2937; border-radius: 16px; padding: 32px; width: 100%; max-width: 420px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+        h1 { font-size: 1.4rem; font-weight: 600; margin-bottom: 20px; text-align: center; color: #ffffff; }
+        .tabs { display: flex; background: #1f2937; padding: 4px; border-radius: 10px; margin-bottom: 20px; }
+        .tab-btn { flex: 1; padding: 8px; border: none; background: transparent; color: #9ca3af; font-weight: 500; font-size: 0.85rem; border-radius: 6px; cursor: pointer; transition: all 0.2s; }
+        .tab-btn.active { background: #374151; color: #fff; }
+        .input-group { margin-bottom: 16px; }
+        label { display: block; font-size: 0.8rem; color: #9ca3af; margin-bottom: 6px; }
+        input[type="text"], input[type="url"] { width: 100%; padding: 10px 12px; background: #1f2937; border: 1px solid #374151; border-radius: 8px; color: #fff; outline: none; font-size: 0.95rem; }
+        input[type="text"]:focus, input[type="url"]:focus { border-color: #6366f1; }
+        .btn { width: 100%; padding: 12px; background: #6366f1; color: #fff; border: none; border-radius: 8px; font-weight: 600; cursor: pointer; margin-top: 10px; font-size: 0.95rem; transition: background 0.2s; }
+        .btn:hover { background: #4f46e5; }
+        .preview { margin-top: 24px; display: none; flex-direction: column; align-items: center; gap: 14px; padding-top: 20px; border-top: 1px solid #1f2937; }
+        canvas { border-radius: 8px; background: #ffffff; padding: 12px; max-width: 220px; height: auto; border: 1px solid #374151; }
+        .btn-dl { background: #10b981; text-decoration: none; text-align: center; }
+        .btn-dl:hover { background: #059669; }
+        .error { color: #ef4444; font-size: 0.85rem; margin-top: 10px; text-align: center; display: none; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>QR Code Generator</h1>
+        
+        <div class="tabs">
+            <button type="button" class="tab-btn active" id="btnText" onclick="setMode('text')">Text</button>
+            <button type="button" class="tab-btn" id="btnUrl" onclick="setMode('url')">URL</button>
+        </div>
+
+        <div class="input-group">
+            <label id="contentLabel">Text Content</label>
+            <input type="text" id="contentInput" placeholder="Enter text..." onkeydown="if(event.key==='Enter') generateQR()">
+        </div>
+
+        <button type="button" class="btn" onclick="generateQR()">Generate QR</button>
+
+        <div class="error" id="errorMsg"></div>
+
+        <div class="preview" id="preview">
+            <canvas id="qrCanvas" width="300" height="300"></canvas>
+            <a id="dlBtn" class="btn btn-dl" download="qrcode.png">Download PNG</a>
+        </div>
+    </div>
+
+    <script>
+        let mode = 'text';
+
+        function setMode(m) {
+            mode = m;
+            document.getElementById('btnText').classList.toggle('active', m === 'text');
+            document.getElementById('btnUrl').classList.toggle('active', m === 'url');
+
+            const input = document.getElementById('contentInput');
+            const label = document.getElementById('contentLabel');
+
+            if (m === 'text') {
+                label.innerText = 'Text Content';
+                input.type = 'text';
+                input.placeholder = 'Enter text...';
+            } else {
+                label.innerText = 'Target URL';
+                input.type = 'url';
+                input.placeholder = 'https://example.com';
+            }
+            input.value = '';
+            document.getElementById('preview').style.display = 'none';
+            document.getElementById('errorMsg').style.display = 'none';
+        }
+
+        function generateQR() {
+            const err = document.getElementById('errorMsg');
+            const content = document.getElementById('contentInput').value.trim();
+            const canvas = document.getElementById('qrCanvas');
+            const preview = document.getElementById('preview');
+            const dlBtn = document.getElementById('dlBtn');
+
+            err.style.display = 'none';
+
+            if (!content) {
+                err.innerText = 'Please enter text or URL';
+                err.style.display = 'block';
+                return;
+            }
+
+            try {
+                const qr = qrcode(0, 'M');
+                qr.addData(content);
+                qr.make();
+
+                const count = qr.getModuleCount();
+                const ctx = canvas.getContext('2d');
+                const canvasSize = 300;
+                const margin = 16;
+                const tileSize = (canvasSize - (margin * 2)) / count;
+
+                canvas.width = canvasSize;
+                canvas.height = canvasSize;
+
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, canvasSize, canvasSize);
+
+                ctx.fillStyle = '#000000';
+                for (let r = 0; r < count; r++) {
+                    for (let c = 0; c < count; c++) {
+                        if (qr.isDark(r, c)) {
+                            ctx.fillRect(
+                                Math.round(margin + c * tileSize), 
+                                Math.round(margin + r * tileSize), 
+                                Math.ceil(tileSize), 
+                                Math.ceil(tileSize)
+                            );
+                        }
+                    }
+                }
+
+                dlBtn.href = canvas.toDataURL('image/png');
+                preview.style.display = 'flex';
+            } catch (error) {
+                err.innerText = 'Failed to generate QR Code';
+                err.style.display = 'block';
+            }
+        }
+    </script>
+</body>
+</html>
